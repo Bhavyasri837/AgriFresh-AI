@@ -80,4 +80,23 @@ public class User extends BaseEntity {
         inverseJoinColumns = @JoinColumn(name = "role_id")
     )
     private Set<Role> roles = new HashSet<>();
+
+    /**
+     * Explicit setter (instead of relying on Lombok's generated one) that defensively
+     * copies the incoming collection into a mutable HashSet.
+     *
+     * Why this is required: callers such as AuthServiceImpl#register assign roles with
+     * an immutable collection literal, e.g. {@code user.setRoles(Set.of(farmerRole))}.
+     * Lombok's default @Setter simply does {@code this.roles = roles;}, so the entity's
+     * roles field would end up backed by that immutable Set. That works fine as long as
+     * the entity stays transient/managed within the same persistence context, but as
+     * soon as the entity is detached and later merged (e.g. re-fetch -> mutate ->
+     * repository.save()), Hibernate's merge logic needs to clear() and repopulate the
+     * persistent collection wrapping this field - clear() on an immutable Set throws
+     * UnsupportedOperationException. Defensively copying here guarantees User.roles is
+     * always backed by a genuinely mutable HashSet, regardless of what callers pass in.
+     */
+    public void setRoles(Set<Role> roles) {
+        this.roles = roles == null ? new HashSet<>() : new HashSet<>(roles);
+    }
 }

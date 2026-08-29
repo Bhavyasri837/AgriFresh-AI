@@ -3,7 +3,7 @@ package com.agrifresh.controller;
 import com.agrifresh.dto.LoginRequest;
 import com.agrifresh.dto.RegisterRequest;
 import com.agrifresh.entity.User;
-import com.agrifresh.repository.AbstractMySQLIntegrationTest;
+import com.agrifresh.repository.AbstractMySQLSpringBootIntegrationTest;
 import com.agrifresh.repository.UserRepository;
 import com.agrifresh.security.JwtProperties;
 import com.agrifresh.security.JwtTokenProvider;
@@ -39,7 +39,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
-class AuthFlowIT extends AbstractMySQLIntegrationTest {
+class AuthFlowIT extends AbstractMySQLSpringBootIntegrationTest {
 
     @Autowired
     private MockMvc mockMvc;
