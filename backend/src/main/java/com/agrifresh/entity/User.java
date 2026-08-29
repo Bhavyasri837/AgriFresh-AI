@@ -37,7 +37,7 @@ import java.util.Set;
 @Getter
 @Setter
 @ToString(exclude = "passwordHash")
-@EqualsAndHashCode(callSuper = false, of = "id")
+@EqualsAndHashCode(callSuper = true)
 public class User extends BaseEntity {
 
     @NotBlank

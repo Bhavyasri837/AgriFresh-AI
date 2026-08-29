@@ -44,6 +44,67 @@ mvn spring-boot:run
 The application will apply all Flyway migrations (and, in the `dev` profile,
 seed the six initial crop profiles) automatically on startup.
 
+## Authentication API (Phase 2)
+
+Stateless JWT authentication with phone-number-first identification and BCrypt password security.
+
+### Endpoints
+
+| Method | Endpoint | Description | Access |
+|---|---|---|---|
+| `POST` | `/api/auth/register` | Register a new farmer account | Public |
+| `POST` | `/api/auth/login` | Authenticate with phone & password | Public |
+| `GET` | `/api/auth/me` | Fetch authenticated user profile | Protected (JWT) |
+
+### Request/Response Formats
+
+#### Register (`POST /api/auth/register`)
+```json
+{
+  "fullName": "Suraj Patel",
+  "phoneNumber": "9876543210",
+  "email": "suraj@agrifresh.com",
+  "password": "securePassword123",
+  "preferredLanguage": "hi"
+}
+```
+*Note: Public registration strictly creates accounts with the `FARMER` role. Server-side logic ignores any client-supplied role parameters.*
+
+#### Login (`POST /api/auth/login`)
+```json
+{
+  "phoneNumber": "9876543210",
+  "password": "securePassword123"
+}
+```
+
+#### Auth Response (`POST /api/auth/register`, `POST /api/auth/login`)
+```json
+{
+  "accessToken": "eyJhbGciOiJIUzI1NiJ9...",
+  "userId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+  "fullName": "Suraj Patel",
+  "phoneNumber": "+919876543210",
+  "email": "suraj@agrifresh.com",
+  "roles": ["FARMER"],
+  "preferredLanguage": "hi"
+}
+```
+
+#### Current User (`GET /api/auth/me`)
+Headers: `Authorization: Bearer <accessToken>`
+```json
+{
+  "id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+  "fullName": "Suraj Patel",
+  "phoneNumber": "+919876543210",
+  "email": "suraj@agrifresh.com",
+  "preferredLanguage": "hi",
+  "roles": ["FARMER"]
+}
+```
+
 ## Current phase
 
 See `PROJECT_STATUS.md`.
+
