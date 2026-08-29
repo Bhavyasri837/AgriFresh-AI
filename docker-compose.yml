@@ -1,0 +1,32 @@
+# Local development database only. The Spring Boot application itself is NOT
+# containerized yet - that, plus a production-ready compose stack, is Phase 12.
+#
+# Usage:
+#   cp backend/.env.example backend/.env   # then edit backend/.env with real values
+#   docker compose up -d
+#
+# Then run the backend against it:
+#   cd backend && mvn spring-boot:run
+
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: agrifresh-mysql-dev
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${DB_NAME:-agrifresh}
+      MYSQL_USER: ${DB_USERNAME:-agrifresh_app}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-change_me}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-change_me_root}
+    ports:
+      - "${DB_PORT:-3306}:3306"
+    volumes:
+      - agrifresh_mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  agrifresh_mysql_data:

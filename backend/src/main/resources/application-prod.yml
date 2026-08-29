@@ -1,0 +1,20 @@
+spring:
+  jpa:
+    show-sql: false
+
+  flyway:
+    # Schema migrations only. The dev seed-data location is deliberately NOT included here.
+    locations: classpath:db/migration
+
+  datasource:
+    url: jdbc:mysql://${DB_HOST}:${DB_PORT:3306}/${DB_NAME}?useSSL=${DB_USE_SSL:true}&allowPublicKeyRetrieval=false&serverTimezone=UTC
+
+management:
+  endpoint:
+    health:
+      show-details: never
+
+logging:
+  level:
+    root: WARN
+    com.agrifresh: INFO

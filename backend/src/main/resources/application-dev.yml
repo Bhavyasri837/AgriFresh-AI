@@ -1,0 +1,18 @@
+spring:
+  jpa:
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+
+  flyway:
+    # Adds the dev-only seed data location on top of the standard schema migrations.
+    # These files are clearly marked "DEVELOPMENT SEED DATA ONLY" and are never
+    # referenced by application-prod.yml.
+    locations: classpath:db/migration,classpath:db/devdata
+
+logging:
+  level:
+    root: INFO
+    com.agrifresh: DEBUG
+    org.hibernate.SQL: DEBUG
