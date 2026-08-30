@@ -10,6 +10,10 @@ import java.util.UUID;
 
 public interface CropBatchRepository extends JpaRepository<CropBatch, UUID> {
     Optional<CropBatch> findByBatchCode(String batchCode);
+    boolean existsByBatchCode(String batchCode);
     List<CropBatch> findByFarmId(UUID farmId);
     List<CropBatch> findByStatus(BatchStatus status);
+
+    /** All batches across every farm owned by the given user - used to list "my batches". */
+    List<CropBatch> findByFarm_Owner_Id(UUID ownerId);
 }

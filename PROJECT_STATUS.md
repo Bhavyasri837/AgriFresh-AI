@@ -1,7 +1,140 @@
 # AgriFresh AI — Project Status
 
-**Last updated:** Phase 2 (Authentication & Authorization)
-**Current phase:** Phase 1 — COMPLETE, Phase 2 — COMPLETE
+**Last updated:** Phase 3 (Crop Profile, Farm, Crop Batch, Batch Image & Environmental Reading APIs)
+**Current phase:** Phase 1 — COMPLETE, Phase 2 — COMPLETE, Phase 3 — implemented, awaiting local build verification
+
+---
+
+## Phase 3 — Core Domain APIs (implemented, unverified in this sandbox — see note below)
+
+Full CRUD REST API surface for farms, crop batches, batch image metadata, and
+environmental readings, plus read-only crop profile lookups — all built on the
+Phase 1 entities/Flyway schema and the Phase 2 JWT security pipeline. **No schema
+changes were needed**; every table Phase 3 needed already existed from `V1`–`V6`.
+
+### Implementation summary
+- **Files created:**
+  - `security/OwnershipGuard.java` — single enforcement point used by every Phase 3
+    service: throws `AccessDeniedException` (→ 403, via the existing
+    `GlobalExceptionHandler`) unless the caller owns the resource or holds
+    `ROLE_ADMIN`.
+  - `dto/FarmRequest.java`, `dto/FarmResponse.java`, `dto/CropBatchRequest.java`,
+    `dto/CropBatchResponse.java`, `dto/BatchImageRequest.java`,
+    `dto/BatchImageResponse.java`, `dto/EnvironmentalReadingRequest.java`,
+    `dto/EnvironmentalReadingResponse.java`, `dto/CropProfileResponse.java`
+  - `service/FarmService.java` + `FarmServiceImpl.java`
+  - `service/CropBatchService.java` + `CropBatchServiceImpl.java`
+  - `service/BatchImageService.java` + `BatchImageServiceImpl.java`
+  - `service/EnvironmentalReadingService.java` + `EnvironmentalReadingServiceImpl.java`
+  - `service/CropProfileService.java` + `CropProfileServiceImpl.java` (read-only)
+  - `controller/FarmController.java`, `controller/CropBatchController.java`,
+    `controller/BatchImageController.java`,
+    `controller/EnvironmentalReadingController.java`,
+    `controller/CropProfileController.java`
+  - `test/controller/AbstractApiIntegrationTest.java` (shared MockMvc + Testcontainers
+    base + `registerFarmer()` helper for the new controller ITs)
+  - `test/controller/FarmControllerIT.java`, `test/controller/CropBatchControllerIT.java`,
+    `test/controller/BatchImageControllerIT.java`,
+    `test/controller/EnvironmentalReadingControllerIT.java`,
+    `test/controller/CropProfileControllerIT.java`
+  - `docs/PHASE_3_API.md` — full endpoint reference, request/response shapes,
+    validation rules, error format, and a curl walkthrough.
+- **Files modified:**
+  - `repository/CropBatchRepository.java` — added `existsByBatchCode` and
+    `findByFarm_Owner_Id` (ownership-scoped "my batches" listing).
+  - `dto/package-info.java`, `service/package-info.java`,
+    `controller/package-info.java` — updated from "intentionally empty" now that
+    Phase 3 populated them.
+  - `PROJECT_STATUS.md` (this file).
+
+### Ownership enforcement (the core Phase 3 security requirement)
+Every Farm/CropBatch/BatchImage/EnvironmentalReading resolves its owning `User`
+(directly for `Farm`, transitively via `farm → owner` for everything else) and
+every read/write service method calls `OwnershipGuard.checkOwnerOrAdmin(...)`
+before touching the resource — not just on create. Consequences:
+- Farmer B reading, updating, or deleting Farmer A's farm/batch/image/reading by
+  UUID → **403 Forbidden**.
+- Farmer A cannot re-assign one of their own batches onto a farm Farmer B owns
+  (checked explicitly in `CropBatchServiceImpl.updateCropBatch`) — closes the
+  "move it onto someone else's farm" edge case, not just "read someone else's
+  farm."
+- `ROLE_ADMIN` is a deliberate bypass (mirrors the existing `/api/admin/**` role
+  gate), so support/admin staff can still investigate any farmer's data.
+- Resource genuinely absent vs. present-but-not-yours are distinguished (`404`
+  vs `403`) using the same `ResourceNotFoundException`/`AccessDeniedException`
+  pattern `GlobalExceptionHandler` already had from Phase 2 — no exception
+  handling changes were needed.
+
+### Crop batch codes
+`batchCode` is optional on create. If omitted, the server generates a unique,
+human-friendly code (`AF-<crop prefix>-<year>-<random 6-char suffix>`, matching
+the format documented on the `CropBatch` entity) rather than requiring a
+sequential-counter table — no schema change, no race-condition-prone shared
+counter, checked-and-retried against `existsByBatchCode` on the rare collision.
+
+### What was deliberately NOT done (per phase scope)
+- No Phase 4 prediction/ML logic — `Prediction`/`QualityScore` remain unpopulated.
+- No React frontend.
+- No IoT/sensor hardware integration (`ReadingSource.SENSOR` stays reserved/unused).
+- No actual image file upload/storage — `BatchImage` only tracks a path/URL string
+  and capture time, per its existing Phase 1 entity-level documentation.
+- No `SecurityConfig` changes — the existing `.anyRequest().authenticated()` rule
+  already covers every new endpoint; only `CropProfile` reads are intentionally
+  ownership-free (shared reference data), which required no special-casing since
+  it's simply not gated by `OwnershipGuard`.
+
+---
+
+## ⚠️ Build verification — could not be executed in this environment (same limitation as Phase 1/2)
+
+**This sandbox still has no Docker daemon and no network route to Maven Central**
+(confirmed again for Phase 3 — `mvn` resolution fails the same way it did for the
+Phase 2 AuthFlowIT fixes). I could not run `mvn clean test` or `mvn clean verify`
+here.
+
+What I did instead to catch errors without a compiler:
+- Read every existing entity, repository, DTO, and security class involved
+  **before** writing any Phase 3 code, and cross-checked every field/method name
+  used in the new services/controllers/tests against the actual source (not
+  assumed) — e.g. `Farm.getOwner()`, `CropBatch.getFarm()`, `CustomUserDetails.getId()`,
+  `CropProfileRepository.findByCropKey()`, `AuthResponse.accessToken`/`userId`,
+  the exact JSON field names the register/login endpoints already return.
+- Ran a brace-balance and package-declaration-vs-directory consistency check
+  across every new/modified file — no issues found.
+- Ran a check that every `com.agrifresh.*` import in every new file resolves to
+  an actual file in the repository — no issues found.
+- Verified `GlobalExceptionHandler` already handles every exception type the new
+  services throw (`ResourceNotFoundException` → 404, `AccessDeniedException` →
+  403, `DuplicateResourceException` → 409, `MethodArgumentNotValidException` →
+  400) without modification.
+- Verified no new dependency is required — `spring-boot-starter-test` (already
+  present) covers JUnit 5/AssertJ/Hamcrest/MockMvc, and `spring-boot-starter-validation`
+  (already present) covers the `@Valid`/Jakarta Bean Validation annotations used
+  on every new DTO.
+
+**What you need to do:** run `mvn clean test` then (with Docker running)
+`mvn clean verify` locally/CI and send me the output. Expected: existing 12
+unit/application tests + `AuthFlowIT` (14) + `CropBatchRepositoryIT` (2) +
+`CropProfileRepositoryIT` (3) all still pass unchanged, plus the new Phase 3
+integration tests (`FarmControllerIT`, `CropBatchControllerIT`,
+`BatchImageControllerIT`, `EnvironmentalReadingControllerIT`,
+`CropProfileControllerIT` — 18 new test methods across those 5 classes,
+several of which specifically assert cross-farmer 403s). If anything fails to
+compile or a test fails, send me the exact error and I'll fix it — I'd rather
+know now than have it surface in Phase 4.
+
+---
+
+## Completed phases
+
+- **Phase 0** — Repository inspection and architecture baseline.
+- **Phase 1** — Database, Flyway, core entities and repositories.
+- **Phase 2** — Authentication, JWT, role authorization, DTOs, security pipeline, unit & integration tests.
+- **Phase 3** — Crop Profile, Farm, Crop Batch, Batch Image, and Environmental Reading APIs with per-farmer ownership enforcement (implemented; build unverified in this sandbox, see above).
+
+## Next phase
+
+- **Phase 4** — Prediction/ML engine (explicitly not started; out of scope for Phase 3).
 
 ---
 
@@ -34,18 +167,6 @@ Full working authentication and authorization system using Spring Security 6, JJ
 3. **Stateless JWT Security:** JWT contains `sub` (user UUID), `phoneNumber`, `fullName`, `roles`, `iat`, `exp`. Keys signed using HMAC-SHA256 with minimum 256-bit key length.
 4. **Data Confidentiality:** DTOs guarantee `password` and `passwordHash` are never returned in responses or exposed in exceptions/logs.
 5. **Standard Error Responses:** Generic "Invalid credentials" error messages for login failures to prevent user enumeration.
-
----
-
-## Completed phases
-
-- **Phase 0** — Repository inspection and architecture baseline.
-- **Phase 1** — Database, Flyway, core entities and repositories.
-- **Phase 2** — Authentication, JWT, role authorization, DTOs, security pipeline, unit & integration tests.
-
-## Next phase
-
-- **Phase 3** — Crop Profile & Crop Batch Management APIs.
 
 ---
 

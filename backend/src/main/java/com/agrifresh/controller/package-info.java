@@ -1,7 +1,7 @@
 /**
  * REST API controllers.
  *
- * Intentionally empty in Phase 1 — populated in Phase 3 onward (batch CRUD) and Phase 2 (auth endpoints). Kept as a package
- * boundary now so the architecture in later phases doesn't require restructuring.
+ * Populated in Phase 2 (auth endpoints) and Phase 3 (farm/crop batch/batch image/
+ * environmental reading CRUD, crop profile lookups).
  */
 package com.agrifresh.controller;
